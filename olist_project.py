@@ -3,6 +3,7 @@ import seaborn as sns
 import matplotlib.pyplot as plt
 import numpy as np
 from sklearn.impute import SimpleImputer
+from feature_engine.outliers import Winsorizer
 
 plt.style.use('ggplot')
 
@@ -157,122 +158,44 @@ duplicate_category = category.duplicated().sum()
 print(f'\n Duplicated records of category  : {duplicate_category}')
 
 
-# ----------------- Numerical Analysis-------------------------
-
-print("\n",payments.describe())
-
-payments['payment_value'].hist(figsize = (8,5))
-plt.title('Payment Distribution')
-plt.show()
-
-
-#----------------Categorical Analysis--------------------
-print("\n",payments['payment_value'].value_counts())
-
-sns.countplot(data=payments, x = 'payment_type')
-plt.xticks(rotation = 45)
-plt.show()
-
-
-#----------- Order by Status ----------------------
-orders['order_status'].value_counts()
-
-sns.countplot(data=orders , x = 'order_status')
-plt.xticks(rotation = 45)
-plt.show()
-
-
-
-#------------------Customer State Analysis ---------------------
-customer_orders = customer.merge(orders, on = 'customer_id')
-
-# Top State
-customer_orders['customer_state'].value_counts().head(10)
-
-customer_orders['customer_state'].value_counts().head(10).plot(kind = 'bar')
-plt.title('Top States')
-plt.show()
-
-
-# ------------------Monthly orders Trend ---------------------------
-
-orders['Month'] = orders['order_purchase_timestamp'].dt.to_period('M')
-
-monthly = orders.groupby('Month').size()
-
-monthly.plot(figsize = (12,5))
-plt.title('Monthly Orders')
-plt.show()
-
-
-#------------------Revenue Analysis -------------------
-
-sales = order_items.merge(products, on = 'product_id')
-
-sales = sales.merge(category, on = 'product_category_name')
-
-revenue = sales.groupby('product_category_name_english')['price'].sum().sort_values(ascending = False)
-print(revenue.head(10))
-
-revenue.head(10).plot(kind = 'bar')
-plt.title('Top Revenue Categories')
-plt.show()
-
-
-# -----------------------Review Score ------------------
-
-reviews['review_score'].value_counts().sort_index()
-
-sns.countplot(data = reviews, x = 'review_score')
-plt.show()
-
-
-
-# --------------------Delivery Time ---------------------
-
-orders['delivery_days'] = (orders['order_delivered_customer_date'] - orders['order_purchase_timestamp']).dt.days
-
-orders['delivery_days'].describe()
-
-orders['delivery_days'].hist()
-plt.show()
-
-
-
-# ------------------ Hypothesis Testing -------------------
-
-delivery_review = orders.merge(reviews, on = 'order_id')
-
-sns.boxplot(data = delivery_review, x = 'review_score',y = 'delivery_days')
-plt.show()
-
-
-
-# --------------------Correlation ------------------------
-
-
-numeric = payments.select_dtypes(include = np.number)
-
-plt.figure(figsize = (8,6))
-sns.heatmap(numeric.corr(), annot = True, cmap = 'coolwarm')
-plt.show()
-
 
 #--------------------Outlier Detection ---------------------
-sns.boxplot(x = payments['payment_value'])
+plt.figure(figsize=(8,4))
+sns.boxplot(x=payments['payment_value'])
+plt.title("Before Winsorization - Payment Value")
+plt.show()
+
+# Winsorizer
+winsor = Winsorizer(
+    capping_method='iqr',
+    tail='both',
+    fold=1.5,
+    variables=['payment_value']
+)
+
+# Apply Winsorization
+payments = winsor.fit_transform(payments)
+
+# After Winsorization
+plt.figure(figsize=(8,4))
+sns.boxplot(x=payments['payment_value'])
+plt.title("After Winsorization - Payment Value")
 plt.show()
 
 
-# ------------ Key Insights -------------
 
-# The dataset contains approximately 100,000 orders.
-# Most orders were successfully delivered.
-# Credit cards are the most frequently used payment method.
-# São Paulo has the largest customer base.
-# Bed, Bath & Table products generate the highest revenue.
-# Most customers give 5-star reviews.
-# Some payment values are outliers.
-# Longer delivery times tend to be associated with lower review scores.
+# -------------- Feature Engineering ----------------------
+
+orders['delivery_days'] = (orders['order_delivered_customer_date'] - orders['order_purchase_timestamp']
+).dt.days
+
+orders['purchase_month'] = (orders['order_purchase_timestamp'].dt.month_name())
+
+orders['purchase_year'] = orders['order_purchase_timestamp'].dt.year
+
+
+
+
 
 
 
